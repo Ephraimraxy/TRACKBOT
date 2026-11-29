@@ -1,17 +1,17 @@
 import { randomBytes } from "node:crypto";
 import { CommandeStatut, NotificationType, PaiementStatut, PaymentIssueKind, PaymentIssueStatus, Prisma, UserRole, type PrismaClient } from "@prisma/client";
 
-import { PaymentError, toTransaction, verifyWebhookSignature, type PaystackClient, type PaystackTransaction } from "@/lib/payments/paystack";
+import { PaymentError, fromCheckout, verifyWebhookSignature, type PaymentClient, type PaymentTransaction } from "@/lib/payments/gateway";
 import { notifyAdmins, OrderError, TX_OPTIONS, type StatusActor } from "@/lib/services/orderService";
 
-/** Naira to kobo, the unit Paystack counts in. Always computed from the stored order total. */
+/** Naira to kobo, the unit the payment platform counts in. Always computed from the stored order total. */
 export const toKobo = (naira: { toString(): string } | number) => Math.round(Number(naira.toString()) * 100);
 
 export type PaymentOutcome =
   | { status: "paid"; alreadyPaid: boolean; orderId: string }
   | { status: "failed"; orderId: string }
   | { status: "pending"; orderId: string }
-  /** Paystack says paid, but the amount or currency is not what this order costs. Nothing is marked paid. */
+  /** The platform says paid, but the amount or currency is not what this order costs. Nothing is marked paid. */
   | { status: "mismatch"; orderId: string };
 
 const shortId = (id: string) => id.slice(-8);
@@ -61,11 +61,11 @@ async function recordIssue(
 
 /**
  * Start paying for an order. The amount comes from the database, never from the browser, and only the
- * order's owner can do it. Returns the Paystack page to send the customer to.
+ * order's owner can do it. Returns the hosted payment page to send the customer to.
  */
 export async function initializePayment(
   db: PrismaClient,
-  client: PaystackClient,
+  client: PaymentClient,
   args: { orderId: string; userId: string; email: string; callbackUrl: string }
 ): Promise<{ authorizationUrl: string; reference: string }> {
   const order = await db.commande.findUnique({ where: { id: args.orderId }, include: { paiement: true } });
@@ -77,7 +77,7 @@ export async function initializePayment(
   const reference = `TB-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
 
   // Save the reference first, so the confirmation can always find the order, even if the
-  // customer's browser never comes back from Paystack.
+  // customer's browser never comes back from the payment page.
   await db.paiementCommande.upsert({
     where: { commandeId: order.id },
     update: { reference, statut: PaiementStatut.EN_COURS },
@@ -89,19 +89,20 @@ export async function initializePayment(
     amountKobo: toKobo(order.montant),
     reference,
     callbackUrl: args.callbackUrl,
+    description: `Order #${shortId(order.id)}`,
     metadata: { orderId: order.id, orderRef: shortId(order.id) },
   });
 }
 
 /**
- * Apply what Paystack says about a transaction to the order. Safe to call any number of times, from
+ * Apply what the platform says about a transaction to the order. Safe to call any number of times, from
  * the customer's return page and from the webhook: the order is marked paid once, the customer is
  * told once.
  */
 async function applyTransaction(
   db: PrismaClient,
   paymentId: string,
-  tx: PaystackTransaction
+  tx: PaymentTransaction
 ): Promise<PaymentOutcome> {
   const payment = await db.paiementCommande.findUniqueOrThrow({ where: { id: paymentId }, include: { commande: true } });
   const order = payment.commande;
@@ -116,7 +117,7 @@ async function applyTransaction(
         paidKobo: tx.amount,
         expectedKobo: toKobo(order.montant),
         currency: tx.currency,
-        note: `A second payment of ${naira(tx.amount)} (reference ${tx.reference}) was received for an order that was already paid. Refund it in Paystack, then resolve this.`,
+        note: `A second payment of ${naira(tx.amount)} (reference ${tx.reference}) was received for an order that was already paid. Ask the payments administrator to refund it, then resolve this.`,
         customerText: `We received a second payment for order #${shortId(order.id)}, which was already paid. The shop will refund it.`,
       });
     }
@@ -135,7 +136,7 @@ async function applyTransaction(
         paidKobo: tx.amount,
         expectedKobo: expected,
         currency: tx.currency,
-        note: `Paystack reports ${naira(tx.amount)} paid for an order of ${naira(expected)}: ${kind}. The order was NOT marked paid. Refund or collect the difference in Paystack, then resolve this.`,
+        note: `The payment platform reports ${naira(tx.amount)} paid for an order of ${naira(expected)}: ${kind}. The order was NOT marked paid. Ask the payments administrator to refund or collect the difference, then resolve this.`,
         customerText: `We received a payment for order #${shortId(order.id)} that does not match its price. The shop has been told and will contact you; please keep your payment reference ${tx.reference}.`,
       });
       return { status: "mismatch", orderId: order.id };
@@ -198,12 +199,12 @@ async function applyTransaction(
 }
 
 /**
- * The customer came back from Paystack (or opened their order again): ask Paystack what happened.
+ * The customer came back from the platform (or opened their order again): ask the platform what happened.
  * Only the order's owner may check, and an unknown reference looks the same as someone else's.
  */
 export async function confirmPayment(
   db: PrismaClient,
-  client: PaystackClient,
+  client: PaymentClient,
   args: { reference: string; userId: string }
 ): Promise<PaymentOutcome> {
   const payment = await db.paiementCommande.findUnique({ where: { reference: args.reference }, include: { commande: true } });
@@ -215,32 +216,33 @@ export async function confirmPayment(
 }
 
 /**
- * Paystack tells us directly when a payment succeeds, even if the customer closed the browser. The
+ * The platform tells us directly when a payment succeeds, even if the customer closed the browser. The
  * request is trusted only if its signature matches. Returns quietly for events we do not act on.
  */
 export async function processWebhook(
   db: PrismaClient,
-  args: { rawBody: string; signature: string | null; secretKey: string }
+  args: { rawBody: string; signature: string | null; secret: string }
 ): Promise<{ handled: boolean }> {
-  if (!verifyWebhookSignature(args.rawBody, args.signature, args.secretKey)) {
+  if (!verifyWebhookSignature(args.rawBody, args.signature, args.secret)) {
     throw new PaymentError("BAD_SIGNATURE", "Invalid signature.");
   }
 
-  let event: { event?: string; data?: Record<string, unknown> };
+  let event: { type?: string; data?: Record<string, unknown> };
   try {
     event = JSON.parse(args.rawBody);
   } catch {
     return { handled: false };
   }
-  if (!event.data) return { handled: false };
-  if (event.event && /^(charge\.dispute\.|refund\.)/.test(event.event)) return handleDisputeOrRefund(db, event.event, event.data);
-  if (event.event !== "charge.success") return { handled: false };
+  if (!event.data || typeof event.type !== "string") return { handled: false };
+  if (/^(dispute\.|refund\.)/.test(event.type)) return handleDisputeOrRefund(db, event.type, event.data);
+  if (event.type !== "checkout.paid") return { handled: false };
 
-  const tx = toTransaction(event.data);
-  const metadata = (event.data.metadata ?? {}) as { orderId?: unknown };
+  const checkout = (event.data.checkout ?? {}) as Record<string, unknown>;
+  const tx = fromCheckout({ ...checkout, status: "paid" });
+  const metadata = (checkout.metadata ?? {}) as { orderId?: unknown };
 
   // Normally found by reference. If the customer started a second attempt and paid the first one,
-  // the order id Paystack echoes back still finds the right order.
+  // the order id echoed back in the metadata still finds the right order.
   let payment = tx.reference ? await db.paiementCommande.findUnique({ where: { reference: tx.reference } }) : null;
   if (!payment && typeof metadata.orderId === "string") {
     payment = await db.paiementCommande.findUnique({ where: { commandeId: metadata.orderId } });
@@ -256,49 +258,47 @@ const text = (v: unknown) => (typeof v === "string" ? v : undefined);
 const numberOf = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
 /**
- * Disputes (chargebacks) and refunds reported by Paystack. Shapes follow Paystack's documentation for
- * charge.dispute.create / charge.dispute.resolve and refund.processed; every field is read defensively, and an event whose
- * transaction we cannot find is ignored rather than guessed at.
+ * Disputes (chargebacks) and refunds reported by the platform (dispute.opened, dispute.resolved, refund.processed). Every
+ * field is read defensively, and an event for a payment we cannot find is ignored rather than guessed at.
  */
 async function handleDisputeOrRefund(db: PrismaClient, event: string, data: Record<string, unknown>): Promise<{ handled: boolean }> {
-  const nested = (data.transaction ?? {}) as Record<string, unknown>;
-  const reference = text(data.transaction_reference) ?? text(nested.reference) ?? text(data.reference);
+  const reference = text(data.checkout_reference);
   if (!reference) return { handled: false };
-  const metadata = (nested.metadata ?? data.metadata ?? {}) as { orderId?: unknown };
+  const metadata = (data.metadata ?? {}) as { orderId?: unknown };
   let payment = await db.paiementCommande.findUnique({ where: { reference } });
   if (!payment && typeof metadata.orderId === "string") payment = await db.paiementCommande.findUnique({ where: { commandeId: metadata.orderId } });
   if (!payment) return { handled: false };
 
-  const paid = numberOf(nested.amount) ?? numberOf(data.amount);
+  const dispute = (data.dispute ?? {}) as Record<string, unknown>;
+  const refund = (data.refund ?? {}) as Record<string, unknown>;
 
-  if (event === "charge.dispute.create") {
-    const why = text(data.category) ?? text(data.reason);
+  if (event === "dispute.opened") {
     await recordIssue(db, {
       orderId: payment.commandeId,
       kind: PaymentIssueKind.DISPUTE,
       reference,
-      paidKobo: paid,
-      note: `The customer's bank disputed this payment${why ? ` (${why})` : ""}. Answer the dispute in the Paystack dashboard before the deadline, then resolve this.`,
+      paidKobo: numberOf(dispute.amount),
+      note: "The customer's bank disputed this payment. The payments administrator answers it before the deadline; resolve this once it is settled.",
     });
     return { handled: true };
   }
-  if (event === "charge.dispute.resolve") {
-    const resolution = text(data.resolution) ?? "resolved";
+  if (event === "dispute.resolved") {
+    const resolution = text(dispute.resolution) ?? "resolved";
     await db.paymentIssue.updateMany({
       where: { reference, kind: PaymentIssueKind.DISPUTE, status: PaymentIssueStatus.OPEN },
-      data: { status: PaymentIssueStatus.RESOLVED, dateResolution: new Date(), resolutionNote: `Paystack: ${resolution}`.slice(0, 500) },
+      data: { status: PaymentIssueStatus.RESOLVED, dateResolution: new Date(), resolutionNote: `Payment platform: ${resolution}`.slice(0, 500) },
     });
     return { handled: true };
   }
   if (event === "refund.processed") {
-    const refunded = numberOf(data.amount) ?? numberOf(data.refund_amount);
+    const refunded = numberOf(refund.amount);
     await recordIssue(db, {
       orderId: payment.commandeId,
       kind: PaymentIssueKind.REFUND,
       reference,
       paidKobo: refunded,
       info: true,
-      note: `A refund${refunded ? ` of ${naira(refunded)}` : ""} was processed by Paystack for this payment.`,
+      note: `A refund${refunded ? ` of ${naira(refunded)}` : ""} was processed for this payment.`,
     });
     return { handled: true };
   }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { PaymentError } from "@/lib/payments/paystack";
+import { PaymentError } from "@/lib/payments/gateway";
 
 const STATUS: Record<PaymentError["code"], number> = {
   NOT_CONFIGURED: 503,

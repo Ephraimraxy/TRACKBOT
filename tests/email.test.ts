@@ -141,9 +141,9 @@ describe("accepted variable names (so existing Railway variables can be reused)"
 
   it("warns when online payment is not configured, without printing any key", () => {
     const { warnings } = validateEnv({ ...base, AUTH_SECRET: "a-long-enough-secret-value" });
-    expect(warnings.join(" ")).toContain("PAYSTACK_SECRET_KEY");
-    const configured = validateEnv({ ...base, AUTH_SECRET: "a-long-enough-secret-value", PAYSTACK_SECRET_KEY: "sk_test_abc123" });
-    expect(configured.warnings.join(" ")).not.toContain("PAYSTACK_SECRET_KEY");
+    expect(warnings.join(" ")).toContain("PAYMENTS_API_KEY");
+    const configured = validateEnv({ ...base, AUTH_SECRET: "a-long-enough-secret-value", PAYMENTS_API_KEY: "bbp_x", PAYMENTS_WEBHOOK_SECRET: "whsec_x" });
+    expect(configured.warnings.join(" ")).not.toContain("PAYMENTS_API_KEY");
     expect(JSON.stringify(configured)).not.toContain("sk_test_abc123");
   });
 
@@ -154,7 +154,7 @@ describe("accepted variable names (so existing Railway variables can be reused)"
 
   it("R2_BUCKET_NAME and R2_PUBLIC_URL are accepted by the startup check and by storage", () => {
     const names = { R2_ACCOUNT_ID: "a", R2_ACCESS_KEY_ID: "b", R2_SECRET_ACCESS_KEY: "c", R2_BUCKET_NAME: "bucket", R2_PUBLIC_URL: "https://pub-x.r2.dev" };
-    const { warnings } = validateEnv({ ...base, AUTH_SECRET: "a-long-enough-secret-value", ...names, ...env, DEEPSEEK_API_KEY: "sk-real", PAYSTACK_SECRET_KEY: "sk_test_x" });
+    const { warnings } = validateEnv({ ...base, AUTH_SECRET: "a-long-enough-secret-value", ...names, ...env, DEEPSEEK_API_KEY: "sk-real", PAYMENTS_API_KEY: "bbp_x", PAYMENTS_WEBHOOK_SECRET: "whsec_x" });
     expect(warnings).toEqual([]);
     expect(storageConfig(names)?.bucket).toBe("bucket");
   });

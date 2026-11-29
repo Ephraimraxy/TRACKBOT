@@ -91,7 +91,7 @@ export const ADMIN_TOOL_SPECS: ToolSpec[] = [
   {
     name: "payment_issues",
     description:
-      "Shop owner only. Payments that need the owner's attention: a wrong amount (overpayment or underpayment), a customer who paid twice, a dispute (chargeback) or a refund, with the order, the amounts and what to do. Use it for questions about payment problems, refunds, disputes or why an order is not marked paid. Refunds and dispute answers are done in the Paystack dashboard; the owner marks items resolved on the Payments to look at page.",
+      "Shop owner only. Payments that need the owner's attention: a wrong amount (overpayment or underpayment), a customer who paid twice, a dispute (chargeback) or a refund, with the order, the amounts and what to do. Use it for questions about payment problems, refunds, disputes or why an order is not marked paid. Refunds and dispute answers are done in the Burst Brain Pay dashboard; the owner marks items resolved on the Payments to look at page.",
     parameters: { type: "object", properties: { status: { type: "string", enum: ["open", "resolved"], description: "default open" } } },
   },
   {

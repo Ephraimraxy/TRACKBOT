@@ -5,7 +5,7 @@ import { assignDriver, driverChangeStatus } from "@/lib/services/deliveryService
 import { changeOrderStatus } from "@/lib/services/orderService";
 import { confirmPayment, initializePayment, toKobo } from "@/lib/services/paymentService";
 import { getTracking } from "@/lib/services/trackingService";
-import type { PaystackClient } from "@/lib/payments/paystack";
+import type { PaymentClient } from "@/lib/payments/gateway";
 import { adminActor, clientActor, driverActor, orderAt, world } from "./flow";
 import { db, makeUser, resetDb } from "./helpers";
 
@@ -115,16 +115,16 @@ describe("the owner is told about every order, whoever placed it", () => {
     const { client, admin } = await world();
     const orderId = await orderAt(client, admin);
     const order = await db.commande.findUniqueOrThrow({ where: { id: orderId } });
-    const paystack: PaystackClient = {
+    const platform: PaymentClient = {
       async initialize(a) {
-        return { authorizationUrl: `https://checkout.paystack.com/${a.reference}`, reference: a.reference };
+        return { authorizationUrl: `https://pay.test/checkout/${a.reference}`, reference: a.reference };
       },
       async verify(reference) {
         return { status: "success", reference, amount: toKobo(order.montant), currency: "NGN", channel: "card", paidAt: new Date().toISOString() };
       },
     };
-    const { reference } = await initializePayment(db, paystack, { orderId, userId: client.id, email: "c@shop.test", callbackUrl: "http://localhost/cb" });
-    await confirmPayment(db, paystack, { reference, userId: client.id });
+    const { reference } = await initializePayment(db, platform, { orderId, userId: client.id, email: "c@shop.test", callbackUrl: "http://localhost/cb" });
+    await confirmPayment(db, platform, { reference, userId: client.id });
 
     expect((await db.paiementCommande.findUniqueOrThrow({ where: { commandeId: orderId } })).statut).toBe(P.VALIDE);
     expect((await notesFor(admin.id)).some((n) => n.objet === "Payment received")).toBe(true);

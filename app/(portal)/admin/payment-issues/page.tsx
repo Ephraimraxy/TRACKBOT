@@ -58,7 +58,7 @@ export default function PaymentIssuesPage() {
         </select>
         <Link href="/admin/deliveries" className="ml-auto text-sm text-blue-700 underline">Deliveries</Link>
       </div>
-      <p className="mb-3 text-sm text-gray-600">An order is only marked paid when Paystack reports exactly the order total in naira. Anything else, a second payment, or a dispute shows here. Refunds and dispute answers are done in the Paystack dashboard; mark an item resolved when you have dealt with it.</p>
+      <p className="mb-3 text-sm text-gray-600">An order is only marked paid when Burst Brain Pay reports exactly the order total in naira. Anything else, a second payment, or a dispute shows here. Refunds and dispute answers are done in the Burst Brain Pay dashboard; mark an item resolved when you have dealt with it.</p>
       {error && <p className="mb-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {!issues && !error && <div className="h-32 animate-pulse rounded border bg-gray-100" />}
       {issues && issues.length === 0 && <p className="rounded border border-dashed p-4 text-sm text-gray-600">{show === "open" ? "Nothing to look at. Every payment matched its order." : "No resolved items yet."}</p>}
@@ -72,7 +72,7 @@ export default function PaymentIssuesPage() {
               <span className="ml-auto text-xs text-gray-500">{new Date(i.createdAt).toLocaleString("en-NG")}</span>
             </div>
             <p className="mt-2">{i.note}</p>
-            <p className="mt-1 text-xs text-gray-600">Paid {naira(i.amountPaidKobo)} · order total {naira(i.expectedKobo)} · Paystack reference <span className="font-mono">{i.reference}</span></p>
+            <p className="mt-1 text-xs text-gray-600">Paid {naira(i.amountPaidKobo)} · order total {naira(i.expectedKobo)} · Burst Brain Pay reference <span className="font-mono">{i.reference}</span></p>
             {i.status === "OPEN" ? (
               <div className="mt-3 flex flex-wrap gap-2">
                 <input value={notes[i.id] ?? ""} onChange={(e) => setNotes({ ...notes, [i.id]: e.target.value })} placeholder="What you did (optional)" maxLength={500} className="min-w-[12rem] flex-1 rounded border px-2 py-1" />

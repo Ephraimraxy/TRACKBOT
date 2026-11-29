@@ -162,7 +162,7 @@ describe("configuration", () => {
     const none = validateEnv(base).warnings.join(" ");
     expect(none).toContain("R2_BUCKET");
     expect(none).toContain("NEXT_PUBLIC_R2_PUBLIC_URL");
-    const all = validateEnv({ ...base, ...full, NEXT_PUBLIC_R2_PUBLIC_URL: "https://pub-x.r2.dev", RESEND_API_KEY: "re_x", RESEND_FROM_EMAIL: "a@b.test", OPENAI_API_KEY: "sk-real", PAYSTACK_SECRET_KEY: "sk_test_x" });
+    const all = validateEnv({ ...base, ...full, NEXT_PUBLIC_R2_PUBLIC_URL: "https://pub-x.r2.dev", RESEND_API_KEY: "re_x", RESEND_FROM_EMAIL: "a@b.test", OPENAI_API_KEY: "sk-real", PAYMENTS_API_KEY: "bbp_x", PAYMENTS_WEBHOOK_SECRET: "whsec_x" });
     expect(all.warnings).toEqual([]);
     expect(JSON.stringify(none)).not.toContain("secret");
   });

@@ -84,7 +84,7 @@ live tracking, the chatbot, FAQ management, R2 storage, email, deployment) is by
 
 ## Known limits
 
-- Online payment goes through Paystack (set `PAYSTACK_SECRET_KEY`); without it orders can be placed but not paid. There is no refund function, and customers cannot cancel an order themselves.
+- Online payment goes through Burst Brain Pay (set `PAYMENTS_API_KEY` and `PAYMENTS_WEBHOOK_SECRET`; both come from this site's platform in the payments admin); without it orders can be placed but not paid. There is no refund function, and customers cannot cancel an order themselves.
 - The rate limiter is in memory (one server instance), a session keeps its role for up to 30 days, and no Content-Security-Policy header is set; see the report, Table 4.6, for the full list of known gaps.
 - GPS is reported by the delivery person's browser, so it only updates while that page is open.
 - Translations other than English are being added; screens not yet translated fall back to English.

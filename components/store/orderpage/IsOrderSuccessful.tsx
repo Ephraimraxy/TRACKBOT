@@ -6,7 +6,7 @@ import { AlertTriangle } from "lucide-react";
 import Link from "next/link";
 
 /**
- * Shown only when the order was saved but the Paystack page could not be opened (a hiccup, or online
+ * Shown only when the order was saved but the Burst Brain Pay page could not be opened (a hiccup, or online
  * payment not set up yet). The order is safe in the customer's history, where "Pay now" tries again.
  * When the payment page does open, the customer is sent there directly and never sees this.
  */

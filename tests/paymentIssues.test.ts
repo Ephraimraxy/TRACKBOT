@@ -2,23 +2,35 @@ import { createHmac } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { PaiementStatut as P, PaymentIssueKind as K, PaymentIssueStatus as IS, UserRole as R } from "@prisma/client";
 
-import type { PaystackClient, PaystackTransaction } from "@/lib/payments/paystack";
+import type { PaymentClient, PaymentTransaction } from "@/lib/payments/gateway";
 import { confirmPayment, initializePayment, listPaymentIssues, processWebhook, resolvePaymentIssue, toKobo } from "@/lib/services/paymentService";
 import { orderAt, world } from "./flow";
 import { db, resetDb } from "./helpers";
 
-const SECRET = "sk_test_not_a_real_key";
-const fake = (answer: Partial<PaystackTransaction>): PaystackClient => ({
+const SECRET = "whsec_not_a_real_secret";
+const sign = (raw: string) => {
+  const t = Math.floor(Date.now() / 1000);
+  return `t=${t},v1=${createHmac("sha256", SECRET).update(`${t}.${raw}`).digest("hex")}`;
+};
+const fake = (answer: Partial<PaymentTransaction>): PaymentClient => ({
   async initialize(a) {
-    return { authorizationUrl: `https://checkout.paystack.com/${a.reference}`, reference: a.reference };
+    return { authorizationUrl: `https://pay.test/checkout/${a.reference}`, reference: a.reference };
   },
   async verify(reference) {
     return { status: "success", reference, amount: 0, currency: "NGN", channel: "card", paidAt: "2026-11-20T10:00:00.000Z", ...answer };
   },
 });
-const webhook = (event: string, data: Record<string, unknown>) => {
-  const rawBody = JSON.stringify({ event, data });
-  return processWebhook(db, { rawBody, signature: createHmac("sha512", SECRET).update(rawBody).digest("hex"), secretKey: SECRET });
+const send = (type: string, data: Record<string, unknown>) => {
+  const rawBody = JSON.stringify({ id: "evt_t", type, data });
+  return processWebhook(db, { rawBody, signature: sign(rawBody), secret: SECRET });
+};
+/** A checkout.paid event for one of this shop's references. */
+const webhook = (event: string, d: Record<string, unknown>) => {
+  if (event === "charge.success") {
+    const { metadata, ...checkout } = d as { metadata?: unknown };
+    return send("checkout.paid", { checkout: { ...checkout, metadata } });
+  }
+  throw new Error(`unexpected ${event}`);
 };
 
 async function startedPayment() {
@@ -87,7 +99,7 @@ describe("paying twice", () => {
     await webhook("charge.success", { status: "success", reference: second.reference, amount: p.expected, currency: "NGN", metadata: meta });
     const [issue] = await issues(p.orderId);
     expect(issue).toMatchObject({ kind: K.DOUBLE_PAYMENT, status: IS.OPEN, reference: second.reference });
-    // Paystack retries webhooks: still one row
+    // the platform retries webhooks: still one row
     await webhook("charge.success", { status: "success", reference: second.reference, amount: p.expected, currency: "NGN", metadata: meta });
     expect(await issues(p.orderId)).toHaveLength(1);
   });
@@ -100,15 +112,15 @@ describe("paying twice", () => {
 });
 
 describe("disputes and refunds", () => {
-  it("records a dispute as open, and closes it when Paystack resolves it", async () => {
+  it("records a dispute as open, and closes it when the platform resolves it", async () => {
     const p = await startedPayment();
     await webhook("charge.success", { status: "success", reference: p.reference, amount: p.expected, currency: "NGN" });
-    expect((await webhook("charge.dispute.create", { transaction: { reference: p.reference, amount: p.expected }, category: "fraud" })).handled).toBe(true);
+    expect((await send("dispute.opened", { dispute: { id: "d1", status: "open", amount: p.expected }, checkout_reference: p.reference })).handled).toBe(true);
     const [open] = await issues(p.orderId);
     expect(open).toMatchObject({ kind: K.DISPUTE, status: IS.OPEN });
-    expect(open.note).toMatch(/disputed.*fraud/);
+    expect(open.note).toMatch(/disputed/);
 
-    await webhook("charge.dispute.resolve", { transaction: { reference: p.reference }, resolution: "merchant-accepted" });
+    await send("dispute.resolved", { dispute: { id: "d1", status: "resolved", resolution: "merchant-accepted" }, checkout_reference: p.reference });
     const [done] = await issues(p.orderId);
     expect(done.status).toBe(IS.RESOLVED);
     expect(done.resolutionNote).toMatch(/merchant-accepted/);
@@ -117,7 +129,7 @@ describe("disputes and refunds", () => {
   it("records a processed refund as already resolved, and tells the owner", async () => {
     const p = await startedPayment();
     await webhook("charge.success", { status: "success", reference: p.reference, amount: p.expected, currency: "NGN" });
-    await webhook("refund.processed", { transaction_reference: p.reference, amount: 50_000 });
+    await send("refund.processed", { refund: { id: "r1", amount: 50_000, currency: "NGN" }, checkout_reference: p.reference });
     const [refund] = await issues(p.orderId);
     expect(refund).toMatchObject({ kind: K.REFUND, status: IS.RESOLVED });
     expect(refund.note).toMatch(/₦500/);
@@ -126,9 +138,9 @@ describe("disputes and refunds", () => {
 
   it("ignores events about a transaction it does not know, and events with the wrong signature", async () => {
     await startedPayment();
-    expect((await webhook("charge.dispute.create", { transaction: { reference: "unknown-ref" } })).handled).toBe(false);
-    expect((await webhook("refund.processed", {})).handled).toBe(false);
-    await expect(processWebhook(db, { rawBody: JSON.stringify({ event: "charge.dispute.create", data: {} }), signature: "bad", secretKey: SECRET })).rejects.toMatchObject({ code: "BAD_SIGNATURE" });
+    expect((await send("dispute.opened", { dispute: { id: "d2" }, checkout_reference: "unknown-ref" })).handled).toBe(false);
+    expect((await send("refund.processed", {})).handled).toBe(false);
+    await expect(processWebhook(db, { rawBody: JSON.stringify({ type: "dispute.opened", data: {} }), signature: "bad", secret: SECRET })).rejects.toMatchObject({ code: "BAD_SIGNATURE" });
   });
 });
 

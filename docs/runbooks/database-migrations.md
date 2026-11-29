@@ -78,7 +78,7 @@ read back with the new column empty). This loses nothing.
 
 **B. Restore the backup.** Restore into a new database, check it (section 6), point `DATABASE_URL` at it. This is the
 only way to undo a destructive change, and it **loses every write made after the backup** (new orders, payments,
-location points, status changes). Payments made in that window must be reconciled by hand against the Paystack
+location points, status changes). Payments made in that window must be reconciled by hand against the Burst Brain Pay
 dashboard before and after. (drilled: a table created after the backup is absent from the restored copy)
 
 **C. Write a forward "undo" migration.** Drop the column or table in a new migration. Only after the code that used it is gone.
@@ -90,7 +90,7 @@ Limits to know in advance:
   before releasing it. (drilled)
 - Dropping or narrowing a column, or changing a type, destroys data. Do it only in a later release, after a verified backup.
 - A restore rewinds *all* tables, not just the one you migrated.
-- Backups made while payments are being processed can be internally inconsistent with Paystack; always reconcile.
+- Backups made while payments are being processed can be internally inconsistent with Burst Brain Pay; always reconcile.
 - Prisma's `_prisma_migrations` table must match the files in the repo. After a restore, run `migrate status`.
 
 ## 6. Restore test (scratch)

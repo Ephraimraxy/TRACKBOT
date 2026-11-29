@@ -26,7 +26,7 @@ afterAll(() => db.$disconnect());
 async function withIssue() {
   const w = await world();
   const orderId = await orderAt(w.client, w.admin);
-  const issue = await db.paymentIssue.create({ data: { commandeId: orderId, kind: "AMOUNT_MISMATCH", reference: "TB-test-1", amountPaidKobo: 200_000, expectedKobo: 150_000, currency: "NGN", note: "Paystack reports ₦2,000 paid for an order of ₦1,500: an OVERPAYMENT." } });
+  const issue = await db.paymentIssue.create({ data: { commandeId: orderId, kind: "AMOUNT_MISMATCH", reference: "TB-test-1", amountPaidKobo: 200_000, expectedKobo: 150_000, currency: "NGN", note: "the platform reports ₦2,000 paid for an order of ₦1,500: an OVERPAYMENT." } });
   return { ...w, orderId, issue };
 }
 

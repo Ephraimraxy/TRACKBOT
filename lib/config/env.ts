@@ -48,8 +48,8 @@ export function validateEnv(env: Record<string, string | undefined> = process.en
   if (!has("RESEND_API_KEY") || !has("RESEND_FROM_EMAIL")) {
     warnings.push("Email is not configured (RESEND_API_KEY / RESEND_FROM_EMAIL): verification and reset emails will not be sent.");
   }
-  if (!has("PAYSTACK_SECRET_KEY")) {
-    warnings.push("Online payment is not configured (PAYSTACK_SECRET_KEY): customers can place orders but cannot pay.");
+  if (!has("PAYMENTS_API_KEY") || !has("PAYMENTS_WEBHOOK_SECRET")) {
+    warnings.push("Online payment is not configured (PAYMENTS_API_KEY / PAYMENTS_WEBHOOK_SECRET): customers can place orders but cannot pay.");
   }
   const routing = resolveRouting(env);
   if (!routing.usable) {

@@ -37,7 +37,7 @@ export default function PaymentStatus({ orderId, payment, canPay = false }: { or
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/payments/paystack/initialize", {
+      const res = await fetch("/api/payments/initialize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId }),

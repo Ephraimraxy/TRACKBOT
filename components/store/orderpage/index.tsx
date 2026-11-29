@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import OrderHeader from "@/components/store/orderpage/OrderHeader";
 import DeliveryAddressForm from "@/components/store/orderpage/DeliveryAddressForm";
 import DeliveryPinPicker, { type Pin } from "@/components/store/orderpage/DeliveryPinPicker";
-import PaystackNotice from "@/components/store/orderpage/PaystackNotice";
+import PaymentNotice from "@/components/store/orderpage/PaymentNotice";
 import OrderSummary from "@/components/store/orderpage/OrderSummary";
 import { useSession } from "next-auth/react";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
@@ -29,9 +29,9 @@ export default function OrderPageMain() {
   }>({});
   const [isFetchingSummary, setIsFetchingSummary] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // Set only when the order was saved but Paystack's payment page could not be opened.
+  // Set only when the order was saved but Burst Brain Pay's payment page could not be opened.
   const [paymentError, setPaymentError] = useState<string | null>(null);
-  // True from the moment the order is saved until the browser leaves for Paystack. The cart is emptied in that gap, and
+  // True from the moment the order is saved until the browser leaves for Burst Brain Pay. The cart is emptied in that gap, and
   // the page must not react to the empty cart (it would flash "Your cart is empty").
   const [isRedirecting, setIsRedirecting] = useState(false);
   const redirecting = useRef(false);
@@ -115,10 +115,10 @@ export default function OrderPageMain() {
     setDeliveryAddress({ ...deliveryAddress, [e.target.name]: e.target.value });
   };
 
-  /** Open Paystack's payment page for a saved order. If that fails the order stays in the history, unpaid. */
+  /** Open Burst Brain Pay's payment page for a saved order. If that fails the order stays in the history, unpaid. */
   const startPayment = async (orderId: string) => {
     try {
-      const res = await fetch("/api/payments/paystack/initialize", {
+      const res = await fetch("/api/payments/initialize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId }),
@@ -169,7 +169,7 @@ export default function OrderPageMain() {
 
       if (response.ok) {
         const { data: order } = await response.json();
-        // The order is saved, so the cart is done with. Then to Paystack to pay for it.
+        // The order is saved, so the cart is done with. Then to Burst Brain Pay to pay for it.
         redirecting.current = true;
         setIsRedirecting(true);
         dispatch(clearCart());
@@ -209,7 +209,7 @@ export default function OrderPageMain() {
     return <IsOrderSuccessful paymentError={paymentError} />;
   }
 
-  // The order is saved and Paystack's payment page is being opened: say so, instead of showing the emptied cart.
+  // The order is saved and Burst Brain Pay's payment page is being opened: say so, instead of showing the emptied cart.
   if (isRedirecting) {
     return (
       <main className="min-h-[calc(100dvh-125px)] py-10 bg-white" data-testid="redirecting-to-payment">
@@ -245,7 +245,7 @@ export default function OrderPageMain() {
                 errors={validationErrors}
               />
               <DeliveryPinPicker pin={pin} onChange={setPin} />
-              <PaystackNotice />
+              <PaymentNotice />
             </div>
             {orderSummary && (
               <OrderSummary

@@ -10,8 +10,8 @@ const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } })
 await ctx.addCookies(cookiesFor(client));
 await ctx.addInitScript((c) => localStorage.setItem("persist:root", JSON.stringify({ carts: JSON.stringify(c), _persist: JSON.stringify({ version: 1, rehydrated: true }) })), cart);
 const page = await ctx.newPage();
-// Paystack's initialize call is slow (3 s), like a real one. It answers with a harmless local address.
-await page.route("**/api/payments/paystack/initialize", async (route) => {
+// the platform's initialize call is slow (3 s), like a real one. It answers with a harmless local address.
+await page.route("**/api/payments/initialize", async (route) => {
   await sleep(3000);
   await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authorizationUrl: `${BASE}/api/health` }) });
 });

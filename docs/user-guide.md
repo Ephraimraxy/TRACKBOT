@@ -7,7 +7,7 @@ Pending → Processing → Shipped → Out for delivery → Delivered → Receiv
 
 | Step | Who | What happens |
 |---|---|---|
-| Pending | customer | places the order and pays with Paystack |
+| Pending | customer | places the order and pays with Burst Brain Pay |
 | Processing, Shipped | shop owner | prepares and packs the order, then marks it Shipped and assigns a delivery person (Deliveries page) |
 | Out for delivery | delivery person | taps **Start delivery**; their live location is shared with the customer and the owner |
 | Delivered | delivery person | taps **Confirm delivery** at the door; sharing stops, the delivery stays open |
@@ -33,7 +33,7 @@ Payment is separate from these steps: Paid, Awaiting payment or Payment failed.
 - Tap **Confirm delivery** at the door.
 
 ## The shop owner
-- **Payments to look at** (link on the Deliveries page): a wrong amount, a second payment, a dispute or a refund. Do the refund or the dispute answer in Paystack, then mark it resolved.
+- **Payments to look at** (link on the Deliveries page): a wrong amount, a second payment, a dispute or a refund. Do the refund or the dispute answer in Burst Brain Pay, then mark it resolved.
 - **Deliveries page:** assign delivery people, **Watch live**, **Close as received**, **Replay the route** for delivered orders, and **Delivery analytics**.
 - **Watch live:** the same map as the customer, plus the next turn when a road route exists.
 - **Replay the route:** play or scrub the movement. Findings in plain words: GPS went quiet (gaps), vague fixes, impossible jumps (ignored), late points, stops, and whether the delivery person left the planned road.
@@ -51,4 +51,4 @@ Payment is separate from these steps: Paid, Awaiting payment or Payment failed.
 - No routing provider is configured by default: times are straight-line estimates until one is set.
 - The 3D buildings come from OpenStreetMap; where a house was never mapped it shows flat.
 - Tracking needs the page open with the screen on (browser limit).
-- Payments: wrong amounts, double payments, disputes and refunds are recorded on the **Payments to look at** page, but refunds and dispute answers are done in the Paystack dashboard (see `docs/payment-issues.md`).
+- Payments: wrong amounts, double payments, disputes and refunds are recorded on the **Payments to look at** page, but refunds and dispute answers are done in the Burst Brain Pay dashboard (see `docs/payment-issues.md`).

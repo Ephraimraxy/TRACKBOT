@@ -244,14 +244,14 @@ enum PaymentIssueStatus {
 }
 
 /// A payment the owner must look at: the wrong amount, a second payment for an order already paid, a dispute or a refund.
-/// One row per (Paystack reference, kind), so a repeated webhook never creates a second row.
+/// One row per (Burst Brain Pay reference, kind), so a repeated webhook never creates a second row.
 model PaymentIssue {
   id             String             @id @default(cuid()) @db.VarChar(25)
   commandeId     String             @map("commande_id") @db.VarChar(25)
   kind           PaymentIssueKind
   status         PaymentIssueStatus @default(OPEN)
   reference      String             @db.VarChar(100)
-  /// In kobo, as Paystack counts.
+  /// In kobo, as Burst Brain Pay counts.
   amountPaidKobo Int?               @map("amount_paid_kobo")
   expectedKobo   Int?               @map("expected_kobo")
   currency       String?            @db.VarChar(8)
@@ -286,11 +286,11 @@ model PaiementCommande {
   date         DateTime       @default(now())
   statut       PaiementStatut @default(EN_COURS)
   commandeId   String         @unique @map("commande_id") @db.VarChar(25)
-  /// Paystack transaction reference of the latest payment attempt for this order.
+  /// Burst Brain Pay transaction reference of the latest payment attempt for this order.
   reference    String?        @unique @db.VarChar(100)
-  /// How the customer paid, as reported by Paystack: card, bank_transfer, ussd, bank, qr, mobile_money...
+  /// How the customer paid, as reported by Burst Brain Pay: card, bank_transfer, ussd, bank, qr, mobile_money...
   canal        String?        @db.VarChar(30)
-  /// When Paystack confirmed the money was received.
+  /// When Burst Brain Pay confirmed the money was received.
   datePaiement DateTime?      @map("date_paiement")
   commande     Commande       @relation(fields: [commandeId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 

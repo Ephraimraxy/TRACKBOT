@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/utils/prisma";
-import { getPaystackClient } from "@/lib/payments/paystack";
+import { getPaymentClient } from "@/lib/payments/gateway";
 import { confirmPayment } from "@/lib/services/paymentService";
 import { paymentErrorResponse } from "@/lib/utils/paymentErrorResponse";
 import { createRateLimiter } from "@/lib/utils/rateLimit";
@@ -13,7 +13,7 @@ import { ERROR_MESSAGES } from "@/lib/constants/settings";
 const bodySchema = z.object({ reference: z.string().min(1).max(100) });
 const allow = createRateLimiter({ limit: 30, windowMs: 60_000 });
 
-/** The customer is back from Paystack: ask Paystack whether the money arrived and update the order. */
+/** The customer is back from the payment page: ask the platform whether the money arrived and update the order. */
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: ERROR_MESSAGES.UNAUTHORIZED }, { status: 401 });
@@ -24,12 +24,12 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: ERROR_MESSAGES.BAD_REQUEST }, { status: 400 });
 
   try {
-    const outcome = await confirmPayment(prisma, getPaystackClient(), { reference: parsed.data.reference, userId: session.user.id });
+    const outcome = await confirmPayment(prisma, getPaymentClient(), { reference: parsed.data.reference, userId: session.user.id });
     return NextResponse.json(outcome, { status: 200, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const known = paymentErrorResponse(error);
     if (known) return known;
-    console.error("API Error [POST /api/payments/paystack/verify]:", error);
+    console.error("API Error [POST /api/payments/verify]:", error);
     return NextResponse.json({ error: ERROR_MESSAGES.INTERNAL_ERROR }, { status: 500 });
   }
 }

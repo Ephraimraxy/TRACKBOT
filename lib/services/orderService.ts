@@ -153,7 +153,7 @@ export async function createOrder(db: PrismaClient, input: CreateOrderInput) {
       select: getOrderSelect(),
     });
 
-    // The order starts as awaiting payment. It is marked paid only when Paystack confirms the money
+    // The order starts as awaiting payment. It is marked paid only when Burst Brain Pay confirms the money
     // arrived (see paymentService), never because the customer says so.
     const paiement = await tx.paiementCommande.create({
       data: { commandeId: order.id, statut: "EN_COURS" },

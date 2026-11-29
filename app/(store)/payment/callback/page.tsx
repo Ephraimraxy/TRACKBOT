@@ -5,7 +5,7 @@ import PaymentResult from "@/components/store/payment/PaymentResult";
 import { auth } from "@/lib/auth";
 import { UserRole } from "@prisma/client";
 
-/** Paystack sends the customer here after they pay (or give up). We then ask Paystack what happened. */
+/** Burst Brain Pay sends the customer here after they pay (or give up). We then ask Burst Brain Pay what happened. */
 export default async function PaymentCallbackPage() {
   const session = await auth();
   if (!session) return <RestrictedAccess />;
